@@ -15,8 +15,9 @@ for command in git node npm curl sudo; do command -v "$command" >/dev/null || { 
 [[ -f "$source_root/.env" ]] || { echo 'Chybi puvodni .env.' >&2; exit 1; }
 [[ "$(node -p 'Number(process.versions.node.split(".")[0])')" -ge 22 ]] || { echo 'Je potreba Node.js 22+.' >&2; exit 1; }
 sudo -v
-systemctl cat "$service" >/dev/null
-if systemctl is-active --quiet "$service"; then was_active=1; fi
+sudo systemctl daemon-reload
+sudo systemctl cat "$service" >/dev/null
+if sudo systemctl is-active --quiet "$service"; then was_active=1; fi
 mkdir -p "$(dirname "$release_root")"
 git clone --branch "$release_ref" --single-branch https://github.com/Matyharo/stitkovac.git "$release_root"
 cp "$source_root/.env" "$release_root/.env"
@@ -74,13 +75,13 @@ EnvironmentFile=$release_root/.env
 ExecStart=
 ExecStart=/usr/bin/node $release_root/node_modules/next/dist/bin/next start --hostname 0.0.0.0 --port 3000
 CONFIG
-sudo mkdir -p "$(dirname "$dropin")"
+sudo install -d -m 755 "$(dirname "$dropin")"
 sudo install -m 644 "$release_root/service-release.conf" "$dropin"
 sudo systemctl daemon-reload
 sudo systemctl restart "$service"
 healthy=0
 for attempt in {1..30}; do
-  if systemctl is-active --quiet "$service" && curl --silent --fail http://127.0.0.1:3000/api/health >/dev/null; then healthy=1; break; fi
+  if sudo systemctl is-active --quiet "$service" && curl --silent --fail http://127.0.0.1:3000/api/health >/dev/null; then healthy=1; break; fi
   sleep 1
 done
 [[ "$healthy" -eq 1 ]] || { sudo journalctl -u "$service" -n 30 --no-pager; exit 1; }
